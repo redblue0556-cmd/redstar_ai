@@ -1,0 +1,56 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;font:15px sans-serif;color:#fff}
+body{height:100vh;background:radial-gradient(circle at 15% 10%,#d7194a,transparent 55%),radial-gradient(circle at 90% 85%,#3b4bd8,transparent 55%),#160a1c;overflow:hidden}
+.float{background:transparent}
+.g{background:linear-gradient(145deg,#ffffff2e,#ffffff0a);border:1px solid #ffffff55;box-shadow:inset 0 1px #fff8,0 8px 24px #0004;backdrop-filter:blur(18px) saturate(160%);border-radius:20px}
+#app{display:flex;flex-direction:column;height:100%;padding:8px;gap:8px;position:relative}
+.float #app{background:#1a0d22b8;border-radius:24px;border:1px solid #fff6}
+#app:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.12;background:repeating-linear-gradient(115deg,#fff 0 1px,transparent 1px 5px);border-radius:inherit}
+header,footer{display:flex;gap:6px;padding:8px;align-items:center}
+header b{flex:1;font-size:18px;touch-action:none}
+button{padding:9px 12px;border-radius:14px;transition:transform .2s}
+button:active{transform:scale(.9)}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.m{padding:10px 13px;white-space:pre-wrap;animation:in .35s ease-out;max-width:90%;flex:none;user-select:text}
+.me{align-self:flex-end;background:#ff3d6e55}
+@keyframes in{from{opacity:0;transform:translateY(12px) scale(.96)}}
+input{flex:1;min-width:0;background:transparent;border:0;outline:0;padding:8px}
+input::placeholder{color:#fff9}
+#set{display:none;padding:10px;gap:6px;flex-direction:column}
+#set input{border-bottom:1px solid #fff6}
+#dot{display:none;width:100vw;height:100vh;border-radius:50%;font-size:30px;background:#d7194acc}
+.mini #app{display:none}.mini #dot{display:block}
+canvas{position:fixed;inset:0;pointer-events:none}
+.row{display:flex;gap:6px}
+.app .fl,.float .ac{display:none}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<div id="app">
+<header class="g"><b id="title">★ RedStar AI</b><button class="g" onclick="set.style.display=set.style.display=='flex'?'none':'flex'">⚙</button>
+<button class="g ac" onclick="Android.window('show',0,0)">Jendela</button>
+<button class="g fl" onclick="mini(true)">–</button><button class="g fl" onclick="Android.window('close',0,0)">×</button></header>
+<div id="set" class="g"><input id="key" type="password" placeholder="API key (kosong = tidak diubah)"><input id="model" placeholder="Model API (default: gpt-4.1-mini)">
+<button class="g" onclick="Android.save(key.value,model.value);key.value='';set.style.display='none'">Simpan</button><button class="g" onclick="Android.clearKey();alert('API key lokal dihapus.')">Hapus API key</button><button class="g" onclick="Android.access()">Buka Aksesibilitas</button><small>API key disimpan di perangkat. Jangan bagikan key kepada siapa pun.</small></div>
+<div id="log"></div>
+<div class="fl row"><button class="g" style="flex:1" onclick="scan()">Baca layar &amp; jelaskan</button></div>
+<footer class="g"><input id="q" placeholder="Tanya apa saja"><button class="g" onclick="send()">Kirim</button></footer>
+</div>
+<button id="dot" class="g" onclick="mini(false)">★</button>
+<canvas id="fx"></canvas>
+<script>
+const floating=location.hash=='#float';document.body.className=floating?'float':'app';
+let history=[],wait=null,fromChat=false;
+function add(t,me){const d=document.createElement('div');d.className='g m'+(me?' me':'');d.textContent=t;log.append(d);log.scrollTop=log.scrollHeight;return d}
+function send(){const t=q.value.trim();if(!t||wait)return;q.value='';add(t,true);history.push({role:'user',content:t});fromChat=true;wait=add('Berpikir…');Android.ask(JSON.stringify(history))}
+function scan(){if(wait)return;fromChat=false;wait=add('Membaca layar…');Android.scan()}
+function reply(t){if(wait){wait.textContent=t;wait=null}else add(t);if(fromChat&&!t.startsWith('Gagal'))history.push({role:'assistant',content:t});else if(fromChat)history.pop();log.scrollTop=log.scrollHeight}
+q.onkeydown=e=>{if(e.key=='Enter')send()};
+function mini(m){document.body.classList.toggle('mini',m);Android.window(m?'mini':'full',0,0)}
+let last;title.onpointerdown=e=>{last=[e.screenX,e.screenY];title.setPointerCapture(e.pointerId)};
+title.onpointermove=e=>{if(!last||!floating)return;Android.window('move',e.screenX-last[0],e.screenY-last[1]);last=[e.screenX,e.screenY]};
+title.onpointerup=()=>last=null;
+const x=fx.getContext('2d');let p=[],run=false;
+addEventListener('pointerdown',e=>{fx.width=innerWidth;fx.height=innerHeight;for(let i=0;i<18;i++){const a=Math.random()*6.28,s=1+Math.random()*4;p.push({x:e.clientX,y:e.clientY,a:Math.cos(a)*s,b:Math.sin(a)*s,l:1})}p.push({x:e.clientX,y:e.clientY,ring:4,l:1});if(!run){run=true;draw()}});
+function draw(){x.clearRect(0,0,fx.width,fx.height);p=p.filter(o=>(o.l-=.03)>0);for(const o of p){x.globalAlpha=o.l;x.beginPath();if(o.ring){o.ring+=3;x.strokeStyle='#fff';x.arc(o.x,o.y,o.ring,0,7);x.stroke()}else{o.x+=o.a;o.y+=o.b;o.b+=.08;x.fillStyle='#ffd0dc';x.arc(o.x,o.y,3*o.l,0,7);x.fill()}}run=p.length>0;if(run)requestAnimationFrame(draw)}
+</script>
