@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red AI</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#120a0c;color:#f4e9ea;height:100vh;height:100dvh;display:flex;flex-direction:column}
+header,form{display:flex;gap:8px;align-items:center;padding:10px 14px;border-color:#3a1c21}
+header{border-bottom:1px solid #3a1c21}
+h1{font-size:19px;color:#ff3b4e;margin-right:auto}
+select,button,textarea,input{font:inherit;border-radius:10px;border:1px solid #4a232a;background:#1f1013;color:inherit;padding:8px 12px;max-width:100%}
+button{cursor:pointer}
+.main{background:#d61f35;border-color:#d61f35;color:#fff}
+#setup{padding:14px;border-bottom:1px solid #3a1c21;display:grid;gap:8px;max-width:600px;width:100%;margin:0 auto}
+#setup[hidden]{display:none}
+#setup a{color:#ff7b88}
+small{color:#c99a9f}
+#status{font-size:13px;color:#ffb3bb;padding:4px 14px;overflow-wrap:anywhere}
+#chat{flex:1;overflow-y:auto;padding:12px 14px}
+.msg{max-width:760px;margin:0 auto 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.user{background:#3a151c;padding:10px 14px;border-radius:14px}
+pre{background:#000;padding:12px;border-radius:10px;overflow-x:auto;white-space:pre;font-size:13px}
+.copy{font-size:12px;padding:3px 8px;display:block;margin-top:6px}
+form{border-top:1px solid #3a1c21;align-items:flex-end}
+textarea{flex:1;min-width:0;resize:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>◆ Red AI</h1>
+  <button id="toggle" type="button">Pengaturan</button>
+  <button id="reset" type="button">Chat baru</button>
+</header>
+<section id="setup">
+  <select id="provider" aria-label="Layanan">
+    <option value="enrai">Enrai</option>
+    <option value="gemini">Google Gemini</option>
+    <option value="groq">Groq</option>
+  </select>
+  <input id="key" type="password" placeholder="Tempel API key di sini" aria-label="API key" autocomplete="off">
+  <button id="connect" class="main" type="button">Hubungkan</button>
+  <select id="model" aria-label="Model" hidden></select>
+  <small>Ambil API key di <a id="keylink" target="_blank" rel="noopener"></a>. Key disimpan di browser ini saja. Jangan bagikan atau unggah key-mu.</small>
+</section>
+<div id="status" role="status"></div>
+<main id="chat"></main>
+<form id="form">
+  <button id="attach" type="button" aria-label="Lampirkan file teks">📎</button>
+  <input id="file" type="file" accept=".txt,.md,.csv,.json,.js,.py,.html,.css,.java,.kt,.lua,.xml" hidden>
+  <textarea id="input" rows="2" placeholder="Tanya Red AI…" aria-label="Pesan"></textarea>
+  <button id="send" class="main">Kirim</button>
+</form>
+<script>
+const $ = id => document.getElementById(id);
+const PROVIDERS = {
+  enrai: { url: location.hostname.endsWith(".vercel.app") ? "/enrai" : "https://enrai.web.id/v1", link: "https://enrai.web.id", models: ["GLM 5.2", "DeepSeek V4.1 Flash"], prefer: /^GLM/, maxTokens: 4096 },
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai", link: "https://aistudio.google.com/apikey", prefer: /^gemini-[\d.]+-flash$/ },
+  groq: { url: "https://api.groq.com/openai/v1", link: "https://console.groq.com/keys", prefer: /gpt-oss-120b|llama.*70b|qwen/ }
+};
+const SYSTEM = "Kamu adalah Red AI, asisten serbaguna yang ramah, teliti, dan jujur. Jawab dalam bahasa pengguna. Beri jawaban yang langsung ke inti dan lengkap. Untuk kode, berikan kode utuh dalam blok kode. Untuk hitungan, kerjakan langkah demi langkah. Kalau tidak yakin atau tidak tahu, katakan terus terang. Kamu tidak bisa mencari di internet.";
+const store = {
+  get: k => { try { return localStorage.getItem("redai-" + k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem("redai-" + k, v); } catch {} }
+};
+let history = [], controller = null, attachment = null;
+try { history = JSON.parse(store.get("chat")) || []; } catch {}
+
+const provider = () => PROVIDERS[$("provider").value];
+const status = t => $("status").textContent = t;
+const scroll = () => $("chat").scrollTop = $("chat").scrollHeight;
+
+function render(el, text) {
+  el.textContent = "";
+  text.split("```").forEach((part, i) => {
+    if (i % 2) {
+      const code = part.replace(/^[\w+#-]*\n/, "");
+      const pre = document.createElement("pre");
+      pre.textContent = code;
+      const btn = document.createElement("button");
+      btn.type = "button"; btn.className = "copy"; btn.textContent = "Salin kode";
+      btn.onclick = () => navigator.clipboard.writeText(code).then(() => btn.textContent = "Tersalin");
+      el.append(btn, pre);
+    } else {
+      part.split("**").forEach((t, j) => {
+        if (j % 2) { const b = document.createElement("strong"); b.textContent = t; el.append(b); }
+        else el.append(t);
+      });
+    }
+  });
+}
+function bubble(role, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  render(el, text);
+  $("chat").append(el);
+  scroll();
+  return el;
+}
+async function api(path, options = {}) {
+  const res = await fetch(provider().url + path, {
+    ...options,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + $("key").value.trim() }
+  });
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 200);
+    const why = res.status === 429 ? "Batas gratis tercapai, tunggu sebentar."
+      : [400, 401, 403].includes(res.status) ? "Permintaan ditolak, periksa API key."
+      : "Server bermasalah.";
+    throw new Error(why + " (" + res.status + ") " + body);
+  }
+  return res;
+}
+async function connect() {
+  if (!$("key").value.trim()) { status("Tempel API key dulu."); $("setup").hidden = false; return false; }
+  status("Menghubungkan…");
+  try {
+    // Enrai memakai daftar model tetap; key-nya baru diperiksa saat pesan pertama
+    const data = provider().models ? provider().models.map(id => ({ id })) : (await (await api("/models")).json()).data;
+    const ids = data.map(m => m.id.replace(/^models\//, ""))
+      .filter(id => !/embed|whisper|tts|image|audio|guard|veo|imagen|aqa|live|orpheus|safeguard/i.test(id)).sort();
+    if (!ids.length) throw new Error("Tidak ada model tersedia.");
+    $("model").length = 0;
+    ids.forEach(id => $("model").add(new Option(id, id)));
+    const saved = store.get("model-" + $("provider").value);
+    $("model").value = ids.includes(saved) ? saved : (ids.filter(id => provider().prefer.test(id)).pop() || ids[0]);
+    $("model").hidden = false;
+    store.set("key-" + $("provider").value, $("key").value.trim());
+    store.set("provider", $("provider").value);
+    $("setup").hidden = true;
+    status("Red AI siap. Model: " + $("model").value);
+    return true;
+  } catch (e) {
+    status("Gagal terhubung: " + e.message);
+    return false;
+  }
+}
+function useProvider() {
+  $("key").value = store.get("key-" + $("provider").value) || "";
+  $("keylink").href = provider().link;
+  $("keylink").textContent = provider().link.replace("https://", "");
+  $("model").length = 0;
+  $("model").hidden = true;
+}
+
+$("provider").value = store.get("provider") || "enrai";
+useProvider();
+history.forEach(m => bubble(m.role, m.show || m.content));
+if ($("key").value) connect(); else status("Isi API key untuk mulai.");
+
+$("provider").onchange = useProvider;
+$("connect").onclick = connect;
+$("model").onchange = () => { store.set("model-" + $("provider").value, $("model").value); status("Model: " + $("model").value); };
+$("toggle").onclick = () => $("setup").hidden = !$("setup").hidden;
+$("reset").onclick = () => { controller?.abort(); history = []; store.set("chat", "[]"); $("chat").textContent = ""; };
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const f = $("file").files[0];
+  $("file").value = "";
+  if (!f) return;
+  if (f.size > 100000) return status("File terlalu besar (maksimal 100 KB).");
+  attachment = { name: f.name, text: await f.text() };
+  status("Terlampir: " + f.name);
+};
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  if (controller) return controller.abort();
+  const text = $("input").value.trim();
+  if (!text && !attachment) return;
+  if (!$("model").value && !await connect()) return;
+  const message = { role: "user", content: text };
+  if (attachment) {
+    message.show = (text + "\n📎 " + attachment.name).trim();
+    message.content = text + "\n\nIsi file " + attachment.name + ":\n" + attachment.text;
+    attachment = null;
+  }
+  history.push(message);
+  bubble("user", message.show || message.content);
+  $("input").value = "";
+  const el = bubble("assistant", "…");
+  controller = new AbortController();
+  const stopped = new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(new DOMException("Dihentikan", "AbortError"))));
+  stopped.catch(() => {});
+  $("send").textContent = "Stop";
+  status("");
+  let answer = "", buffer = "";
+  try {
+    const stoppable = p => Promise.race([p, stopped]);
+    const res = await stoppable(api("/chat/completions", {
+      method: "POST",
+      body: JSON.stringify({
+        model: $("model").value, stream: true, max_tokens: provider().maxTokens,
+        messages: [{ role: "system", content: SYSTEM }, ...history.slice(-20).map(m => ({ role: m.role, content: m.content }))]
+      })
+    }));
+    // Kalau streaming tidak didukung, baca seluruh jawaban sekaligus
+    let whole = res.body?.getReader ? null : new TextEncoder().encode(await stoppable(res.text()) + "\n");
+    const reader = whole
+      ? { read: async () => { const value = whole; whole = undefined; return { value, done: !value }; } }
+      : res.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { value, done } = await stoppable(reader.read());
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
+        try { answer += JSON.parse(line.slice(5)).choices?.[0]?.delta?.content || ""; } catch {}
+      }
+      render(el, answer || "…");
+      scroll();
+    }
+    if (!answer) throw new Error("Model tidak memberi jawaban. Coba model lain di Pengaturan.");
+  } catch (err) {
+    if (err.name !== "AbortError") status("Gagal: " + (err instanceof TypeError ? "Tidak bisa menghubungi server. Cek internet; layanan ini mungkin juga menolak akses langsung dari browser." : err.message));
+  }
+  if (answer) history.push({ role: "assistant", content: answer });
+  else { history.pop(); el.remove(); $("chat").lastChild?.remove(); $("input").value = text; }
+  store.set("chat", JSON.stringify(history));
+  controller = null;
+  $("send").textContent = "Kirim";
+};
+$("input").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    if (!controller) $("form").requestSubmit();
+  }
+};
+</script>
+</body>
+</html>
