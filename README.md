@@ -4,7 +4,7 @@ RedStar AI is an Android assistant with AI chat, optional accessibility-based sc
 
 ## Requirements
 - Android 10 (API 29) or newer.
-- A valid OpenAI API key with API access. API usage may incur charges.
+- A valid Enrai API key (https://enrai.web.id). API usage may incur charges.
 - The API key is stored locally on the device and must never be committed to this repository.
 
 ## Build

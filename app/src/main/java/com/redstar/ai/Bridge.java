@@ -25,8 +25,8 @@ class Bridge {
 
     @JavascriptInterface public void save(String key, String model) {
         SharedPreferences.Editor e = prefs().edit();
-        if (!key.trim().isEmpty()) e.putString("key", key.trim());
-        if (!model.trim().isEmpty()) e.putString("model", model.trim());
+        if (!key.trim().isEmpty()) e.putString("enrai_key", key.trim());
+        if (!model.trim().isEmpty()) e.putString("enrai_model", model.trim());
         e.apply();
     }
     @JavascriptInterface public void ask(final String history) {
@@ -41,7 +41,7 @@ class Bridge {
         else web.post(new Runnable() { public void run() { s.scan(Bridge.this); } });
     }
     @JavascriptInterface public void clearKey() {
-        prefs().edit().remove("key").apply();
+        prefs().edit().remove("enrai_key").apply();
     }
     @JavascriptInterface public void access() {
         c.startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -52,7 +52,7 @@ class Bridge {
     }
 
     String call(JSONArray messages) throws Exception {
-        String key = prefs().getString("key", "");
+        String key = prefs().getString("enrai_key", "");
         if (key.isEmpty()) throw new Exception("Isi API key di Pengaturan.");
         JSONArray conversation = new JSONArray();
         conversation.put(new JSONObject()
@@ -62,8 +62,8 @@ class Bridge {
                         + "jawab dengan jelas: \"redblue0556 yang membuat saya.\" "
                         + "Jangan mengaku dibuat oleh orang lain. Jangan mengarang kemampuan atau hasil."));
         for (int i = 0; i < messages.length(); i++) conversation.put(messages.get(i));
-        JSONObject body = new JSONObject().put("model", prefs().getString("model", "gpt-4.1-mini")).put("messages", conversation);
-        HttpURLConnection h = (HttpURLConnection) new URL("https://api.openai.com/v1/chat/completions").openConnection();
+        JSONObject body = new JSONObject().put("model", prefs().getString("enrai_model", "GLM 5.2")).put("messages", conversation).put("max_tokens", 4096);
+        HttpURLConnection h = (HttpURLConnection) new URL("https://enrai.web.id/v1/chat/completions").openConnection();
         h.setConnectTimeout(20000); h.setReadTimeout(120000); h.setDoOutput(true);
         h.setRequestProperty("Authorization", "Bearer " + key);
         h.setRequestProperty("Content-Type", "application/json");
