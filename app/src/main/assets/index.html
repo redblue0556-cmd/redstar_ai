@@ -34,7 +34,7 @@ canvas{position:fixed;inset:0;pointer-events:none}
 <header class="g"><b id="title">★ RedStar AI</b><button class="g" onclick="set.style.display=set.style.display=='flex'?'none':'flex'">⚙</button>
 <button class="g ac" onclick="Android.window('show',0,0)">Jendela</button>
 <button class="g fl" onclick="mini(true)">–</button><button class="g fl" onclick="Android.window('close',0,0)">×</button></header>
-<div id="set" class="g"><input id="key" type="password" placeholder="API key Enrai (kosong = tidak diubah)"><select id="model" class="g" style="background:#3a1c33;padding:8px"><option>GLM 5.2</option><option>DeepSeek V4.1 Flash</option></select>
+<div id="set" class="g"><input id="key" type="password" placeholder="API key (kosong = tidak diubah)"><input id="model" placeholder="Model API (default: gpt-4.1-mini)">
 <button class="g" onclick="Android.save(key.value,model.value);key.value='';set.style.display='none'">Simpan</button><button class="g" onclick="Android.clearKey();alert('API key lokal dihapus.')">Hapus API key</button><button class="g" onclick="Android.access()">Buka Aksesibilitas</button><small>API key disimpan di perangkat. Jangan bagikan key kepada siapa pun.</small></div>
 <div id="log"></div>
 <div class="fl row"><button class="g" style="flex:1" onclick="scan()">Baca layar &amp; jelaskan</button></div>
@@ -57,9 +57,9 @@ function showReply(el,t){
  const quota=/insufficient_quota|credit_balance_exhausted|no credits|quota/i.test(raw+' '+detail+' '+code);
  el.classList.add('error');
  const h=document.createElement('div');h.className='err-head';h.textContent=quota?'Kuota API Habis':'Permintaan Gagal';
- const b=document.createElement('div');b.className='err-body';b.textContent=quota?'API Key sudah diterima, tetapi akun API tidak memiliki saldo atau kuota yang tersedia. Periksa saldo atau kuota di Enrai.':detail;
+ const b=document.createElement('div');b.className='err-body';b.textContent=quota?'API Key sudah diterima, tetapi akun API tidak memiliki saldo atau kuota yang tersedia. Periksa Billing OpenAI.':detail;
  el.append(h,b);
- if(quota){const tip=document.createElement('div');tip.className='err-help';tip.textContent='Kuota diatur di akun Enrai.';el.append(tip)}
+ if(quota){const tip=document.createElement('div');tip.className='err-help';tip.textContent='Langganan ChatGPT berbeda dari saldo API.';el.append(tip)}
 }
 function reply(t){if(wait){showReply(wait,t);wait=null}else{const el=add('',false);showReply(el,t)}if(fromChat&&!String(t).startsWith('Gagal'))history.push({role:'assistant',content:t});else if(fromChat)history.pop();log.scrollTop=log.scrollHeight}
 q.onkeydown=e=>{if(e.key=='Enter')send()};
