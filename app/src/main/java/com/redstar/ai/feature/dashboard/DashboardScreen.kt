@@ -273,7 +273,7 @@ fun DashboardScreen(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "10 Modul",
+                    text = "${FeaturedTools.size} Modul",
                     style = MaterialTheme.typography.labelSmall,
                     color = CrimsonRed
                 )

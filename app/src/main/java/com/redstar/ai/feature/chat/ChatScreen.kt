@@ -41,8 +41,11 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -92,7 +95,8 @@ import com.redstar.ai.voice.VoiceAssistantManager
 fun ChatScreen(
     viewModel: ChatViewModel,
     voiceManager: VoiceAssistantManager,
-    voiceLanguage: String
+    voiceLanguage: String,
+    onOpen3DStudio: (String?) -> Unit = {}
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -202,6 +206,56 @@ fun ChatScreen(
                 trackColor = DeepWine,
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        AnimatedVisibility(visible = state.mode == AssistantMode.MODEL_3D) {
+            Surface(
+                color = DeepWine.copy(alpha = 0.82f),
+                border = BorderStroke(1.dp, CrimsonRed.copy(alpha = 0.5f)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.ViewInAr,
+                        contentDescription = null,
+                        tint = CrimsonRed,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Mode 3D Studio (Meshy-Style)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Preview 3D interaktif & unduh file .GLB",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFFDCE5)
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            val seed = inputText.trim()
+                                .ifBlank { state.messages.lastOrNull { it.role == "user" }?.content.orEmpty() }
+                                .ifBlank { null }
+                            onOpen3DStudio(seed)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = CrimsonRed),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.testTag("chat_open_3d_studio_button")
+                    ) {
+                        Text("Buka Studio", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
         }
 
         // Message List

@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.ScreenshotMonitor
+import androidx.compose.material.icons.rounded.ViewInAr
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class AssistantMode(
@@ -63,6 +64,13 @@ enum class AssistantMode(
         "Document AI",
         "Kamu adalah analis dokumen RedStar AI. Ringkas, ekstrak poin penting, jawab pertanyaan " +
             "secara akurat berdasarkan teks dokumen yang diberikan pengguna tanpa berhalusinasi."
+    ),
+    MODEL_3D(
+        "MODEL_3D",
+        "3D Studio",
+        "Kamu adalah arsitek 3D RedStar AI bergaya Meshy AI. Bantu pengguna merancang konsep objek 3D, " +
+            "proporsi, siluet, topologi, dan material PBR (metallic/roughness/emissive). " +
+            "Sarankan pengguna membuka tombol 'Buka 3D Studio' untuk membuat mesh interaktif dan mengunduh file .GLB asli."
     )
 }
 
@@ -156,7 +164,8 @@ val FeaturedTools: List<FeatureCardItem> = listOf(
     FeatureCardItem("voice", "Voice Assistant", "Bicara langsung & TTS", Icons.Rounded.Mic),
     FeatureCardItem("coding", "AI Coding", "Arsitektur, debug & kode bersih", Icons.Rounded.Code, true),
     FeatureCardItem("writing", "AI Writing", "Esai, email & terjemahan", Icons.Rounded.EditNote),
-    FeatureCardItem("research", "Web Research", "Riset terstruktur & perbandingan", Icons.Rounded.Public, true)
+    FeatureCardItem("research", "Web Research", "Riset terstruktur & perbandingan", Icons.Rounded.Public, true),
+    FeatureCardItem("model3d", "3D Studio", "Text/Image to 3D & download .GLB", Icons.Rounded.ViewInAr)
 )
 
 data class FlashcardData(

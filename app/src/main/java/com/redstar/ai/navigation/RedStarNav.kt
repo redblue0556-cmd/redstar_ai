@@ -54,6 +54,7 @@ import com.redstar.ai.feature.chat.ChatViewModel
 import com.redstar.ai.feature.dashboard.DashboardScreen
 import com.redstar.ai.feature.documents.DocumentScreen
 import com.redstar.ai.feature.history.HistoryScreen
+import com.redstar.ai.feature.model3d.Model3DScreen
 import com.redstar.ai.feature.profile.ProfileScreen
 import com.redstar.ai.feature.research.ResearchScreen
 import com.redstar.ai.feature.settings.SettingsScreen
@@ -76,7 +77,7 @@ private enum class MainTab(
     PROFILE("Profile", Icons.Rounded.Person, Icons.Outlined.PersonOutline)
 }
 
-private enum class OverlayRoute { NONE, STUDY, VISION, DOCUMENT, VOICE, RESEARCH, SETTINGS }
+private enum class OverlayRoute { NONE, STUDY, VISION, DOCUMENT, VOICE, RESEARCH, MODEL3D, SETTINGS }
 
 @Composable
 fun RedStarShell(
@@ -95,6 +96,7 @@ fun RedStarShell(
 
     var currentTab by remember { mutableStateOf(MainTab.HOME) }
     var subRoute by remember { mutableStateOf(OverlayRoute.NONE) }
+    var initial3DPrompt by remember { mutableStateOf<String?>(null) }
 
     val chatViewModel: ChatViewModel = viewModel(
         key = "chat_$ownerId",
@@ -130,6 +132,10 @@ fun RedStarShell(
             "document" -> subRoute = OverlayRoute.DOCUMENT
             "voice" -> subRoute = OverlayRoute.VOICE
             "research" -> subRoute = OverlayRoute.RESEARCH
+            "model3d" -> {
+                initial3DPrompt = null
+                subRoute = OverlayRoute.MODEL3D
+            }
             "coding" -> {
                 chatViewModel.startNewConversation(AssistantMode.CODING)
                 subRoute = OverlayRoute.NONE
@@ -226,6 +232,11 @@ fun RedStarShell(
                     activeModelId = settings.preferredModelId,
                     onBack = { subRoute = OverlayRoute.NONE }
                 )
+                OverlayRoute.MODEL3D -> Model3DScreen(
+                    aiEngine = container.aiEngine,
+                    initialPrompt = initial3DPrompt,
+                    onBack = { subRoute = OverlayRoute.NONE }
+                )
                 OverlayRoute.SETTINGS -> SettingsScreen(
                     settings = settings,
                     preferences = container.preferences,
@@ -248,7 +259,11 @@ fun RedStarShell(
                     MainTab.CHAT -> ChatScreen(
                         viewModel = chatViewModel,
                         voiceManager = container.voiceManager,
-                        voiceLanguage = settings.voiceLanguage
+                        voiceLanguage = settings.voiceLanguage,
+                        onOpen3DStudio = { seed ->
+                            initial3DPrompt = seed
+                            subRoute = OverlayRoute.MODEL3D
+                        }
                     )
                     MainTab.HISTORY -> HistoryScreen(
                         ownerId = ownerId,
