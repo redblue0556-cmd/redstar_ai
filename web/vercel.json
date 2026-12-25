@@ -1,0 +1,1 @@
+{ "rewrites": [{ "source": "/enrai/:path*", "destination": "https://enrai.web.id/v1/:path*" }] }
