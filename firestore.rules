@@ -1,0 +1,152 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('preferredModel' in data) || (data.preferredModel is string && data.preferredModel.size() >= 1 && data.preferredModel.size() <= 64)) &&
+        data.messagesUsed is int && data.messagesUsed >= 0 &&
+        data.studySessions is int && data.studySessions >= 0 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 64 &&
+        data.mode is string && data.mode in ['CHAT', 'STUDY', 'VISION', 'CODING', 'WRITING', 'RESEARCH', 'DOCUMENT'] &&
+        data.pinned is bool &&
+        data.messageCount is int && data.messageCount >= 0 &&
+        data.lastPreview is string && data.lastPreview.size() <= 240 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidChatMessage(data, userId, conversationId) {
+      return data.userId is string && data.userId == userId &&
+        data.conversationId is string && data.conversationId == conversationId &&
+        data.role is string && data.role in ['user', 'model'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 20000 &&
+        (!('modelId' in data) || (data.modelId is string && data.modelId.size() <= 64)) &&
+        data.hasAttachment is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidStudyItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.itemType is string && data.itemType in ['FLASHCARD', 'NOTE', 'QUIZ_RESULT'] &&
+        data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 50 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.frontText is string && data.frontText.size() >= 1 && data.frontText.size() <= 4000 &&
+        (!('backText' in data) || (data.backText is string && data.backText.size() <= 8000)) &&
+        (!('score' in data) || (data.score is int && data.score >= 0 && data.score <= 100)) &&
+        data.mastered is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'messagesUsed', 'studySessions', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'preferredModel', 'messagesUsed', 'studySessions', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'preferredModel', 'messagesUsed', 'studySessions', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(conversationId) &&
+          incoming().keys().hasAll(['userId', 'title', 'modelId', 'mode', 'pinned', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'modelId', 'mode', 'pinned', 'messageCount', 'lastPreview', 'createdAt', 'updatedAt']) &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(conversationId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'modelId', 'mode', 'pinned', 'messageCount', 'lastPreview', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(conversationId);
+
+          allow create: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            incoming().keys().hasAll(['userId', 'conversationId', 'role', 'content', 'hasAttachment', 'createdAt']) &&
+            incoming().keys().hasOnly(['userId', 'conversationId', 'role', 'content', 'modelId', 'hasAttachment', 'createdAt']) &&
+            isValidChatMessage(incoming(), userId, conversationId);
+
+          allow update: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId) &&
+            isValidChatMessage(incoming(), userId, conversationId) &&
+            incoming().userId == existing().userId &&
+            incoming().conversationId == existing().conversationId &&
+            incoming().role == existing().role &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content']);
+
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /studyItems/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          incoming().keys().hasAll(['userId', 'itemType', 'subject', 'title', 'frontText', 'mastered', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'itemType', 'subject', 'title', 'frontText', 'backText', 'score', 'mastered', 'createdAt', 'updatedAt']) &&
+          isValidStudyItem(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidStudyItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'title', 'frontText', 'backText', 'score', 'mastered', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+    }
+  }
+}

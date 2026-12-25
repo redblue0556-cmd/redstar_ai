@@ -1,0 +1,6 @@
+{
+  "name": "RedStar AI",
+  "description": "Premium futuristic multi-model Android AI assistant powered by Firebase AI Logic, Firestore, Vision, Study Center, Document AI, Voice, and Floating Overlay.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

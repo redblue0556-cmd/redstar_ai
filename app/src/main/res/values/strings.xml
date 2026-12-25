@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RedStar AI</string>
+    <string name="app_tagline">Asisten AI Futuristik</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_history">History</string>
+    <string name="nav_tools">Tools</string>
+    <string name="nav_profile">Profile</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="continue_guest">Lanjutkan sebagai Tamu</string>
+    <string name="fgs_overlay_channel">Asisten Mengambang</string>
+    <string name="fgs_capture_channel">Tangkapan Layar</string>
+</resources>
