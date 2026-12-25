@@ -15,3 +15,17 @@ RedStar AI is a modular native Android AI assistant rebuilt from scratch with **
 
 ## Identity
 When asked who created it, the assistant answers: `"redblue0556 yang membuat saya."`
+
+## GitHub Actions Setup
+1. Open `app/google-services.json` from this project (or download it from Firebase Console project `gen-lang-client-0505586940` for `com.redstar.ai`).
+2. Add its full JSON contents to GitHub → **Settings → Secrets and variables → Actions → New repository secret** named **`GOOGLE_SERVICES_JSON`**.
+3. The workflow automatically restores `debug.keystore.base64` to `$HOME/.android/debug.keystore` so the APK matches the SHA-1 already registered in Firebase for Google Sign-In. (Optional: override with `DEBUG_KEYSTORE_BASE64` and `FIREBASE_APPLET_CONFIG_XML` secrets.)
+4. For Firebase AI Logic App Check on a debug APK installed from GitHub Releases, copy the debug token from Logcat (`DebugAppCheckProvider`) and register it in **Firebase Console → App Check → Apps (`com.redstar.ai`) → Manage debug tokens**.
+
+
+## GitHub Actions Setup
+1. Open `app/google-services.json` from this project (or download it from Firebase Console project `gen-lang-client-0505586940` for `com.redstar.ai`).
+2. Add its full JSON contents to GitHub → **Settings → Secrets and variables → Actions → New repository secret** named **`GOOGLE_SERVICES_JSON`**.
+3. The workflow automatically restores `debug.keystore.base64` to `$HOME/.android/debug.keystore` so the APK matches the SHA-1 already registered in Firebase for Google Sign-In. (Optional: override with `DEBUG_KEYSTORE_BASE64` and `FIREBASE_APPLET_CONFIG_XML` secrets.)
+4. For Firebase AI Logic App Check on a debug APK installed from GitHub Releases, copy the debug token from Logcat (`DebugAppCheckProvider`) and register it in **Firebase Console → App Check → Apps (`com.redstar.ai`) → Manage debug tokens**.
+
